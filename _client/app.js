@@ -4772,6 +4772,9 @@ function renderKanban() {
 
   updateKanbanResultHint(activeOpps.length);
 
+  // 卡片「業務」：目前看得到的商機屬於 2 位以上不同業務時才顯示（只看自己的商機時是多餘的）
+  _kanbanShowOwner = new Set(ownScopeOpps().map(o => o.owner).filter(Boolean)).size >= 2;
+
   KANBAN_STAGES.forEach(({ key }) => {
     const stageOpps = activeOpps.filter(o => o.stage === key);
     const total = stageOpps.reduce((s, o) => s + (parseFloat(o.amount) || 0), 0);
@@ -4986,6 +4989,17 @@ async function promptConvertToCustomer(opp) {
   overlay.querySelector('.pl-cancel').addEventListener('click', () => overlay.remove());
 }
 
+let _kanbanShowOwner = false; // renderKanban 每次重算
+
+// 建立日期（台北時區 YYYY-MM-DD）；缺欄位或無法解析回空字串（卡片就不顯示，不出現 Invalid Date）
+function kanbanCreatedDate(o) {
+  if (!o || !o.createdAt) return '';
+  const d = new Date(o.createdAt);
+  if (isNaN(d.getTime())) return '';
+  try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d); }
+  catch { return ''; }
+}
+
 function buildKanbanCard(o) {
   const card = document.createElement('div');
   const isWon = o.stage === 'Won';
@@ -5019,6 +5033,30 @@ function buildKanbanCard(o) {
       <span class="kanban-card-date" style="${isOverdueExpected ? 'color:#e74c3c;font-weight:600' : ''}">${escapeHtml(dateLabel)}</span>
     </div>
     <div class="kanban-card-edit-hint">點擊編輯</div>`;
+  // 業務（多位業務時）＋建立日期；textContent 寫入，缺資料就不顯示該段
+  {
+    const ownerTxt = _kanbanShowOwner
+      ? ((_ownerMapCache && _ownerMapCache[o.owner]) || o.ownerDisplayName || o.owner || '') : '';
+    const createdTxt = kanbanCreatedDate(o);
+    if (ownerTxt || createdTxt) {
+      const meta = document.createElement('div');
+      meta.className = 'kanban-card-meta';
+      if (ownerTxt) {
+        const a = document.createElement('span');
+        a.className = 'kanban-card-meta-owner';
+        a.textContent = '業務：' + ownerTxt;
+        a.title = '業務：' + ownerTxt;
+        meta.appendChild(a);
+      }
+      if (createdTxt) {
+        const b = document.createElement('span');
+        b.className = 'kanban-card-meta-created';
+        b.textContent = '建立：' + createdTxt;
+        meta.appendChild(b);
+      }
+      card.insertBefore(meta, card.querySelector('.kanban-card-footer'));
+    }
+  }
   // 已連結的報價單張數（報價單的 oppId；沒有連結的商機沒有這個欄位）
   if (o.linkedQuoteCount) {
     const qn = document.createElement('div');

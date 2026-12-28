@@ -501,6 +501,7 @@ body.glass:not(.dark) .kanban-card-amount[style], body.glass:not(.dark) .kanban-
 body.glass:not(.dark) .kanban-card-date,
 body.glass:not(.dark) .kanban-col-total-label,
 body.glass:not(.dark) .kanban-card-contact,
+body.glass:not(.dark) .kanban-card-meta,
 body.glass:not(.dark) .company-group-primary { color: var(--g-text-2); }
 body.glass:not(.dark) .kanban-card-overdue { color: #b91c1c; }
 body.glass:not(.dark) .kanban-badge-won,
@@ -519,6 +520,7 @@ body.glass .notif-badge { background: #d32f2f; color: #fff; }
 body.glass.dark .kanban-card-date,
 body.glass.dark .kanban-col-total-label,
 body.glass.dark .kanban-card-contact,
+body.glass.dark .kanban-card-meta,
 body.glass.dark .company-group-primary { color: var(--g-text-2); }
 body.glass.dark .kanban-card-overdue { color: #ff9b91; }
 body.glass.dark .kanban-col-badge.kanban-badge-won { color: #86efac; }
