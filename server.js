@@ -5183,8 +5183,19 @@ app.get('/api/pipeline-report', requireAuth, (req, res) => {
   });
 });
 
+// 刪除商機的權限：商機 owner 本人、其上級主管（可編輯範圍＝與 PUT 商機一致）、管理員（任何 owner，含已停用／已改角色／已不存在的帳號）。
+// 秘書（全程唯讀）、行銷、集團PM、會計／財務主管不可刪（即使是自己名下的舊商機）。
+const OPP_DELETE_ROLES = ['user', 'manager1', 'manager2', 'executive', 'admin', 'groupsales'];
+function canDeleteOpp(req, opp) {
+  const { username, role } = req.session.user;
+  if (!OPP_DELETE_ROLES.includes(role)) return false;
+  if (role === 'admin') return true;
+  if (opp.owner === username) return true;
+  return getEditableOwners(req).includes(opp.owner);
+}
+
 app.delete('/api/opportunities/:id', requireAuth, (req, res) => {
-  const owner = req.session.user.username;
+  const owner = req.session.user.username;   // 實際操作者（稽核／deletedBy 用）；商機歸屬一律以 opp.owner 為準
   const { deleteReason } = req.body || {};
   // 防呆：選「其他」為刪除原因時必須補充說明（deleteReason 格式為「類別：說明」）
   const _rCat  = String(deleteReason || '').split('：')[0].trim();
@@ -5194,10 +5205,9 @@ app.delete('/api/opportunities/:id', requireAuth, (req, res) => {
   }
   const data = db.load();
   if (!data.opportunities) return res.json({ success: true });
-  // 既有角色維持「只能刪自己的」；集團業務可刪自己與部屬的（主管管部屬）
-  const canDelete = req.session.user.role === 'groupsales' ? getEditableOwners(req) : [owner];
-  const opp = data.opportunities.find(o => o.id === req.params.id && canDelete.includes(o.owner));
+  const opp = data.opportunities.find(o => o.id === req.params.id);
   if (!opp) return res.status(404).json({ error: '找不到此商機' });
+  if (!canDeleteOpp(req, opp)) return res.status(403).json({ error: '您沒有刪除此商機的權限' });
   // 保存到 lostOpportunities 供事後分析
   if (!data.lostOpportunities) data.lostOpportunities = [];
   data.lostOpportunities.push({
@@ -5207,7 +5217,7 @@ app.delete('/api/opportunities/:id', requireAuth, (req, res) => {
     deletedBy: owner,
     deletedByName: req.session.user.displayName || owner
   });
-  data.opportunities = data.opportunities.filter(o => !(o.id === req.params.id && o.owner === owner));
+  data.opportunities = data.opportunities.filter(o => o !== opp);
   // 連結到這筆商機的報價單同時失效（草稿／被退回／簽核中／已核准都一樣；簽核中的待簽關卡一併關閉）。與商機搬進流失清單在同一次 db.save。
   // 中途丟例外就把已動到的報價單還原、連商機一起不刪（不留下一半）。
   const _linked = quoteOppLink.linkedQuotes(data, opp.id);
