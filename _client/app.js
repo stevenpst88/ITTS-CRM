@@ -5070,7 +5070,9 @@ function _setOppModalMode(mode) {
   hideOnCreate($('oppEditStage'));
   hideOnCreate($('oppEditBusinessType'));   // 後端建立時自動分類，避免誤以為手動設定有效
   if ($('oppEditAchievedDateGroup')) $('oppEditAchievedDateGroup').style.display = 'none';
-  if ($('oppEditDelete')) $('oppEditDelete').style.display = isCreate ? 'none' : '';
+  // 刪除鈕：秘書（唯讀）、行銷等無刪除權限的角色不顯示；角色清單與伺服器 OPP_DELETE_ROLES 一致（最終仍以伺服器判斷，403 會顯示原因）
+  const _canDelOpp = ['user', 'manager1', 'manager2', 'executive', 'admin', 'groupsales'].includes((typeof userPermissions !== 'undefined' && userPermissions && userPermissions.role) || window._myRole || '');
+  if ($('oppEditDelete')) $('oppEditDelete').style.display = (isCreate || !_canDelOpp) ? 'none' : '';
   if ($('oppWinRateBtn')) $('oppWinRateBtn').style.display = isCreate ? 'none' : '';
   const panel = $('oppWinRatePanel'); if (panel) panel.style.display = 'none';
   if (isCreate) { const qr = $('oppEditQuoteRow'); if (qr) qr.style.display = 'none'; }   // 報價單列只在既有商機才有意義
